@@ -1,4 +1,4 @@
-"""隨選四縣腔客語 Podcast 生成器。"""
+"""隨選大埔腔客語 Podcast 生成器。"""
 import base64
 import json
 import os
@@ -25,15 +25,15 @@ def _response_error(response: requests.Response) -> RuntimeError:
     return RuntimeError(f"Gohakka API 回應 {response.status_code}" + (f"：{detail}" if detail else ""))
 
 
-def translate_to_sixian_hakka(zh_text: str) -> str:
-    """將一句華語翻譯為四縣腔客語。"""
+def translate_to_dapu_hakka(zh_text: str) -> str:
+    """將一句華語翻譯為大埔腔客語。"""
     token = os.getenv("GOHAKKA_API_TOKEN")
     if not token:
         raise RuntimeError("尚未設定 GOHAKKA_API_TOKEN。")
 
     endpoint = f"{GOHAKKA_API_BASE}/text/translations"
     headers = {"Authorization": f"Bearer {token}"}
-    fields = {"text": zh_text, "dialectCode": "sixian", "targetCode": "hak", "engine": "model"}
+    fields = {"text": zh_text, "dialectCode": "dapu", "targetCode": "hak", "engine": "model"}
     last_error: Exception | None = None
     for attempt in range(3):
         try:
@@ -70,7 +70,7 @@ def synthesize_hakka_speech(hakka_text: str, speaker: str, output_path: str) -> 
         raise RuntimeError("尚未設定 GOHAKKA_API_TOKEN。")
     endpoint = f"{GOHAKKA_API_BASE}/audio/speech"
     headers = {"Authorization": f"Bearer {token}"}
-    fields = {"text": hakka_text, "dialectCode": "sixian", "sourceCode": "hak"}
+    fields = {"text": hakka_text, "dialectCode": "dapu", "sourceCode": "hak"}
     # API 沒有 voice 欄位；refId 是文件提供的可選參考聲線識別碼。
     ref_id = os.getenv(f"GOHAKKA_SPEAKER_{speaker}_REF_ID")
     if ref_id:
@@ -139,14 +139,14 @@ def generate_script(topic: str, line_count: int, _attempt: int = 0) -> list[dict
 def create_podcast(topic: str, line_count: int) -> tuple[list[dict[str, str]], bytes]:
     script = generate_script(topic, line_count)
     progress = st.progress(0, text="正在準備生成流程…")
-    with tempfile.TemporaryDirectory(prefix="sixian_podcast_") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="dapu_podcast_") as temp_dir:
         segments: list[AudioSegment] = []
         total = len(script)
         for index, line in enumerate(script):
             label = f"第 {index + 1}/{total} 句（{line['speaker']}）"
             try:
-                with st.status(f"{label}：翻譯為四縣腔客語", expanded=False) as status:
-                    line["hak"] = translate_to_sixian_hakka(line["zh"])
+                with st.status(f"{label}：翻譯為大埔腔客語", expanded=False) as status:
+                    line["hak"] = translate_to_dapu_hakka(line["zh"])
                     status.update(label=f"{label}：合成語音", state="running")
                     clip_path = str(Path(temp_dir) / f"line_{index:03}.mp3")
                     synthesize_hakka_speech(line["hak"], line["speaker"], clip_path)
@@ -164,7 +164,7 @@ def create_podcast(topic: str, line_count: int) -> tuple[list[dict[str, str]], b
                 if i:
                     combined += silence
                 combined += segment
-            output = Path(temp_dir) / "sixian_podcast.mp3"
+            output = Path(temp_dir) / "dapu_podcast.mp3"
             combined.export(output, format="mp3")
             audio_bytes = output.read_bytes()
             status.update(label="階段四：MP3 匯出完成", state="complete")
@@ -172,9 +172,9 @@ def create_podcast(topic: str, line_count: int) -> tuple[list[dict[str, str]], b
     return script, audio_bytes
 
 
-st.set_page_config(page_title="隨選四縣腔客語 Podcast", page_icon="🎙️", layout="centered")
-st.title("隨選四縣腔客語 Podcast 🎙️")
-st.write("輸入主題，生成華語對談、四縣腔客語翻譯與雙人語音。")
+st.set_page_config(page_title="隨選大埔腔客語 Podcast", page_icon="🎙️", layout="centered")
+st.title("隨選大埔腔客語 Podcast 🎙️")
+st.write("輸入主題，生成華語對談、大埔腔客語翻譯與雙人語音。")
 
 missing = [name for name in ("GEMINI_API_KEY", "GOHAKKA_API_TOKEN") if not os.getenv(name)]
 if missing:
@@ -197,13 +197,13 @@ if submitted:
                 st.write("階段一：生成口語華語腳本")
                 script, mp3_bytes = create_podcast(topic.strip(), count)
                 overall.update(label="Podcast 生成完成", state="complete", expanded=False)
-            st.subheader("華語／四縣腔客語雙語逐字稿")
+            st.subheader("華語／大埔腔客語雙語逐字稿")
             for i, line in enumerate(script, 1):
                 with st.container(border=True):
                     st.markdown(f"**{i}. {line['speaker']}｜華語**　{line['zh']}")
-                    st.markdown(f"**四縣腔客語**　{line['hak']}")
+                    st.markdown(f"**大埔腔客語**　{line['hak']}")
             st.subheader("完整節目")
             st.audio(mp3_bytes, format="audio/mp3")
-            st.download_button("下載完整 MP3", data=mp3_bytes, file_name="sixian_hakka_podcast.mp3", mime="audio/mpeg", use_container_width=True)
+            st.download_button("下載完整 MP3", data=mp3_bytes, file_name="dapu_hakka_podcast.mp3", mime="audio/mpeg", use_container_width=True)
         except Exception as exc:
             st.error(f"生成未完成：{exc}")
