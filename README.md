@@ -1,4 +1,4 @@
-# 隨選四縣腔客語 Podcast 🎙️
+# 隨選大埔腔客語 Podcast 🎙️
 
 以 Python、Streamlit、Gemini 與 Gohakka API 生成雙人對談、客語翻譯和 MP3 節目。
 
