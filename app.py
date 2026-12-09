@@ -1,3 +1,15 @@
+def _generate_content_with_retry(client, prompt):
+    for retry_index in range(4):
+        try:
+            return client.models.generate_content(model=MODEL, contents=prompt)
+        except Exception as exc:
+            error_text = f"{type(exc).__name__} {exc}".lower()
+            retryable = any(marker in error_text for marker in ("503", "unavailable", "high demand", "429", "resource_exhausted", "deadline"))
+            if not retryable or retry_index == 3:
+                raise
+            time.sleep(min(2 ** retry_index, 8))
+
+
 """隨選大埔腔客語 Podcast 生成器。"""
 import base64
 import json
@@ -118,7 +130,7 @@ def generate_script(topic: str, line_count: int, _attempt: int = 0) -> list[dict
     client = genai.Client(api_key=api_key)
     prompt = f"""你是 Podcast 編劇。請以「{topic}」為主題寫雙人主持人 A 與來賓 B 的華語對談，共 {line_count} 句，兩人輪流發言。每句 15～25 個中文字以內，輸出前逐句計字並確認合格；目標 20～23 字，極度口語、用短句，嚴禁成語、文言文、艱澀詞彙。只輸出純 JSON 陣列，不要 Markdown 或說明，格式為：
 [{{"speaker":"A","zh":"台詞"}},{{"speaker":"B","zh":"台詞"}}]"""
-    response = client.models.generate_content(model=MODEL, contents=prompt)
+    response = _generate_content_with_retry(client, prompt)
     raw = (response.text or "").strip()
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
