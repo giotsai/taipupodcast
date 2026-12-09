@@ -105,12 +105,12 @@ def synthesize_hakka_speech(hakka_text: str, speaker: str, output_path: str) -> 
     raise RuntimeError(f"語音合成失敗（已重試 3 次）：{last_error}")
 
 
-def generate_script(topic: str, line_count: int) -> list[dict[str, str]]:
+def generate_script(topic: str, line_count: int, _attempt: int = 0) -> list[dict[str, str]]:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("尚未設定 GEMINI_API_KEY。")
     client = genai.Client(api_key=api_key)
-    prompt = f"""你是 Podcast 編劇。請以「{topic}」為主題寫雙人主持人 A 與來賓 B 的華語對談，共 {line_count} 句，兩人輪流發言。每句 15～25 個中文字以內，極度口語、用短句，嚴禁成語、文言文、艱澀詞彙。只輸出純 JSON 陣列，不要 Markdown 或說明，格式為：
+    prompt = f"""你是 Podcast 編劇。請以「{topic}」為主題寫雙人主持人 A 與來賓 B 的華語對談，共 {line_count} 句，兩人輪流發言。每句 15～25 個中文字以內，輸出前逐句計字並確認合格；目標 20～23 字，極度口語、用短句，嚴禁成語、文言文、艱澀詞彙。只輸出純 JSON 陣列，不要 Markdown 或說明，格式為：
 [{{"speaker":"A","zh":"台詞"}},{{"speaker":"B","zh":"台詞"}}]"""
     response = client.models.generate_content(model=MODEL, contents=prompt)
     raw = (response.text or "").strip()
@@ -130,10 +130,10 @@ def generate_script(topic: str, line_count: int) -> list[dict[str, str]]:
             raise RuntimeError("Gemini 回傳的台詞格式不完整，請再試一次。")
         zh = item["zh"].strip()
         text_chars = len(re.sub(r"[\s，。！？、；：,.!?;:'\"「」『』（）()\-]", "", zh))
-        if not 15 <= text_chars <= 25:
+        if not 15 <= text_chars <= 25 and _attempt >= 2:
             raise RuntimeError(f"有台詞長度為 {text_chars} 字，不在 15～25 字範圍內；請重新生成。")
         clean.append({"speaker": item["speaker"], "zh": zh})
-    return clean
+    return generate_script(topic, line_count, _attempt + 1) if _attempt < 2 and any(not 15 <= len(re.sub(r"[\s，。！？、；：,.!?;:'\"「」『』（）()\-]", "", line["zh"])) <= 25 for line in clean) else clean
 
 
 def create_podcast(topic: str, line_count: int) -> tuple[list[dict[str, str]], bytes]:
