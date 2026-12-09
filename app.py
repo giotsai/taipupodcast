@@ -22,7 +22,13 @@ GOHAKKA_API_BASE = "https://api.gohakka.org/v3/pro"
 
 def _response_error(response: requests.Response) -> RuntimeError:
     detail = response.text[:400].strip()
-    return RuntimeError(f"Gohakka API 回應 {response.status_code}" + (f"：{detail}" if detail else ""))
+    diagnostic = ""
+    if response.status_code == 401:
+        sent_auth = response.request.headers.get("Authorization", "") if response.request else ""
+        scheme, _, credential = sent_auth.partition(" ")
+        redirect_chain = "->".join(str(item.status_code) for item in response.history) or "none"
+        diagnostic = f" [Authorization={'present' if credential.strip() else 'missing'}, scheme={scheme or 'missing'}, redirects={redirect_chain}, final_url={response.url}]"
+    return RuntimeError(f"Gohakka API 回應 {response.status_code}" + (f"：{detail}" if detail else "") + diagnostic)
 
 
 def translate_to_dapu_hakka(zh_text: str) -> str:
