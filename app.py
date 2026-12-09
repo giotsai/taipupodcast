@@ -27,7 +27,7 @@ def _response_error(response: requests.Response) -> RuntimeError:
 
 def translate_to_dapu_hakka(zh_text: str) -> str:
     """將一句華語翻譯為大埔腔客語。"""
-    token = os.getenv("GOHAKKA_API_TOKEN")
+    token = (os.getenv("GOHAKKA_API_TOKEN") or "").strip().strip("\"'").removeprefix("Authorization:").strip().removeprefix("Bearer ").rstrip(chr(92)).strip()
     if not token:
         raise RuntimeError("尚未設定 GOHAKKA_API_TOKEN。")
 
@@ -65,7 +65,7 @@ def translate_to_dapu_hakka(zh_text: str) -> str:
 
 def synthesize_hakka_speech(hakka_text: str, speaker: str, output_path: str) -> str:
     """合成一句客語語音並寫入 output_path；可按 A/B 選用設定的參考聲線。"""
-    token = os.getenv("GOHAKKA_API_TOKEN")
+    token = (os.getenv("GOHAKKA_API_TOKEN") or "").strip().strip("\"'").removeprefix("Authorization:").strip().removeprefix("Bearer ").rstrip(chr(92)).strip()
     if not token:
         raise RuntimeError("尚未設定 GOHAKKA_API_TOKEN。")
     endpoint = f"{GOHAKKA_API_BASE}/audio/speech"
